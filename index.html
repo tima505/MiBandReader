@@ -57,7 +57,13 @@
     max-height: 200px; overflow: auto; margin: 8px 0 0; }
   details > summary { cursor: pointer; color: var(--accent); min-height: 32px; }
   .help li { margin-bottom: 6px; }
-  .toast { color: var(--warn); font-size: 14px; min-height: 20px; margin-top: 6px; }
+  .toast { display: none; white-space: pre-wrap; font-size: 15px; margin-top: 10px; padding: 10px 12px;
+    border-radius: 10px; border: 1px solid var(--border); }
+  .toast.show { display: block; }
+  .toast.info { background: #1d2b47; border-color: var(--accent2); }
+  .toast.ok { background: #143528; border-color: var(--ok); color: #c9f5df; }
+  .toast.warn { background: #3b3014; border-color: var(--warn); color: #ffe7ad; }
+  .toast.err { background: #3d1a1d; border-color: var(--err); color: #ffd0d0; }
   .ok { color: var(--ok); } .err { color: var(--err); }
 </style>
 </head>
@@ -75,7 +81,7 @@
   </div>
 </header>
 
-<div id="unsupported" class="toast" style="display:none"></div>
+<div id="unsupported" class="toast"></div>
 
 <section>
   <h2 data-t="band"></h2>
@@ -83,6 +89,7 @@
     <button class="primary grow" id="btnConnect" data-t="connect"></button>
     <button id="btnDisconnect" data-t="disconnect"></button>
   </div>
+  <div class="toast" id="toast"></div>
   <button class="link" id="btnShowAll" data-t="showAll"></button>
   <details id="keyBox">
     <summary data-t="keyTitle"></summary>
@@ -94,7 +101,6 @@
     </div>
     <div class="row"><button id="btnSaveKey" data-t="saveKey"></button><button id="btnForgetKey" data-t="forgetKey"></button></div>
   </details>
-  <div class="toast" id="toast"></div>
 </section>
 
 <section>
@@ -426,6 +432,10 @@ const T = {
     noBt: "Этот браузер не умеет подключаться к Bluetooth. Откройте страницу в Google Chrome на Android.",
     cancelled: "Выбор устройства отменён.", disconnectedMsg: "Связь с браслетом потеряна.",
     many: "Браслет хранит только 10 уведомлений. Отправить {n}? Старые страницы вытеснятся.",
+    opening: "Открываю список устройств… Выберите Mi Smart Band 5 и нажмите «Подключить».",
+    btOff: "Chrome не видит Bluetooth. Включите Bluetooth и геолокацию, и разрешите Chrome «Устройства поблизости» (Настройки → Приложения → Chrome → Разрешения).",
+    notChrome: "Эта страница открыта не в Google Chrome (или во встроенном браузере другого приложения). Скопируйте ссылку и откройте её в Chrome.",
+    noDevice: "Браслет не найден. Проверьте: Zepp Life остановлен, браслет рядом и экран браслета включён. Попробуйте «Показать все устройства».",
     noPages: "Нет страниц для отправки.", pasteFail: "Не удалось вставить — нажмите и удерживайте поле текста → «Вставить».",
     help: [
       "Закройте Zepp Life: Настройки → Приложения → Zepp Life → «Остановить». Браслет держит только одно подключение.",
@@ -457,6 +467,10 @@ const T = {
     noBt: "Бұл браузер Bluetooth-қа қосыла алмайды. Беттті Android-тағы Google Chrome-да ашыңыз.",
     cancelled: "Құрылғы таңдау тоқтатылды.", disconnectedMsg: "Білезікпен байланыс үзілді.",
     many: "Білезік тек 10 хабарлама сақтайды. {n} жіберу керек пе?",
+    opening: "Құрылғылар тізімі ашылуда… Mi Smart Band 5 таңдап, «Қосылу» басыңыз.",
+    btOff: "Chrome Bluetooth-ты көрмейді. Bluetooth пен геолокацияны қосыңыз, Chrome-ға «Жақын құрылғылар» рұқсатын беріңіз.",
+    notChrome: "Бет Google Chrome-да ашылмаған. Сілтемені көшіріп, Chrome-да ашыңыз.",
+    noDevice: "Білезік табылмады. Zepp Life тоқтатылғанын, білезік жақын екенін тексеріңіз.",
     noPages: "Жіберетін бет жоқ.", pasteFail: "Кірістіру мүмкін болмады — мәтін өрісін басып тұрыңыз → «Кірістіру».",
     help: [
       "Zepp Life-ты жабыңыз: Баптаулар → Қолданбалар → Zepp Life → «Тоқтату».",
@@ -488,6 +502,10 @@ const T = {
     noBt: "This browser can't use Bluetooth. Open the page in Google Chrome on Android.",
     cancelled: "Device selection cancelled.", disconnectedMsg: "Connection to the band lost.",
     many: "The band keeps only 10 notifications. Send {n}?",
+    opening: "Opening the device list… Pick Mi Smart Band 5 and tap Pair.",
+    btOff: "Chrome cannot use Bluetooth. Turn on Bluetooth and location and allow Chrome “Nearby devices”.",
+    notChrome: "This page is not open in Google Chrome. Copy the link and open it in Chrome.",
+    noDevice: "Band not found. Make sure Zepp Life is stopped and the band is nearby.",
     noPages: "No pages to send.", pasteFail: "Paste failed — long-press the text box → Paste.",
     help: [
       "Close Zepp Life: Settings → Apps → Zepp Life → Force stop.",
@@ -529,7 +547,8 @@ function log(msg) {
 function toast(msg, kind = "warn") {
   const el = $("toast");
   el.textContent = msg || "";
-  el.className = "toast " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "");
+  el.className = "toast" + (msg ? " show " + kind : "");
+  if (msg) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 // ---------------------------------------------------------------- интерфейс
@@ -638,15 +657,22 @@ $("showKey").onchange = () => { $("key").type = $("showKey").checked ? "text" : 
 
 // ---------------------------------------------------------------- BLE
 async function connect(showAll = false) {
-  if (!MiBand.supported()) { toast(t("noBt"), "err"); return; }
+  log(`connect pressed (showAll=${showAll})`);
+  if (!MiBand.supported()) { toast(t("notChrome"), "err"); return; }
   let key;
   try { key = currentKey(); } catch { toast(t("badKey"), "err"); $("keyBox").open = true; return; }
   if (!key) { toast(t("noKey"), "err"); $("keyBox").open = true; return; }
-  toast("");
+  toast(t("opening"), "info");
   try {
     if (!band.device || showAll) await band.request(showAll);
   } catch (e) {
-    toast(e.name === "NotFoundError" ? t("cancelled") : e.message, "warn");
+    log(`requestDevice: ${e.name}: ${e.message}`);
+    let msg = `${e.name}: ${e.message}`;
+    if (e.name === "NotFoundError") msg = /cancel/i.test(e.message) ? t("cancelled") : t("noDevice") + `
+(${e.message})`;
+    else if (e.name !== "SecurityError" && /adapter|not available|unavailable|globally disabled|turned off|location/i.test(e.message)) msg = t("btOff") + `
+(${e.message})`;
+    toast(msg, "err");
     return;
   }
   try {
@@ -661,7 +687,7 @@ async function connect(showAll = false) {
     if ($("key").value.trim() && $("rememberKey").checked) $("btnSaveKey").click();
     setStatus("ready");
   } catch (e) {
-    log("error: " + e.message);
+    log(`error: ${e.name}: ${e.message}`);
     await band.disconnect();
     setStatus("disconnected");
     toast(e.message.startsWith("WRONG_KEY") ? t("wrongKey") : e.message, "err");
@@ -744,7 +770,7 @@ $("title").value = store.get("title", "");
 $("pageSize").value = store.get("pageSize", DEFAULT_PAGE_SIZE);
 $("reverse").checked = store.get("reverse", true);
 if (!store.get("key", "")) $("keyBox").open = true;
-if (!MiBand.supported()) { $("unsupported").style.display = "block"; $("unsupported").textContent = T[lang].noBt; }
+if (!MiBand.supported()) { $("unsupported").className = "toast show err"; $("unsupported").textContent = t("notChrome"); }
 {
   const text = $("text").value;
   const size = parseInt($("pageSize").value, 10) || DEFAULT_PAGE_SIZE;
@@ -752,6 +778,14 @@ if (!MiBand.supported()) { $("unsupported").style.display = "block"; $("unsuppor
   if (store.get("textKey", "") !== textKey(text, size)) { nextIndex = 0; sent = new Set(); }
 }
 applyLang();
+log(`UA: ${navigator.userAgent}`);
+log(`secure=${isSecureContext} bluetooth=${!!navigator.bluetooth}`);
+if (navigator.bluetooth && navigator.bluetooth.getAvailability) {
+  navigator.bluetooth.getAvailability().then((ok) => {
+    log(`bluetooth available: ${ok}`);
+    if (!ok) toast(t("btOff"), "err");
+  }).catch((e) => log(`getAvailability: ${e.message}`));
+}
 
 </script>
 </body>
