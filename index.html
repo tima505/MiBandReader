@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16171b">
+<title>Mi Band Reader</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiI+PHJlY3Qgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiByeD0iMjIiIGZpbGw9IiMxNjE3MWIiLz48cmVjdCB4PSIzNCIgeT0iMTAiIHdpZHRoPSIyOCIgaGVpZ2h0PSI3NiIgcng9IjE0IiBmaWxsPSIjM2E2ZmQ4Ii8+PHJlY3QgeD0iMzkiIHk9IjI2IiB3aWR0aD0iMTgiIGhlaWdodD0iNDQiIHJ4PSI1IiBmaWxsPSIjMGUwZjEyIi8+PHBhdGggZD0iTTQzIDM2aDEwTTQzIDQ0aDEwTTQzIDUyaDciIHN0cm9rZT0iI2U5ZWFlZSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K">
+<style>
+  :root {
+    --bg: #16171b; --panel: #202228; --field: #2a2d35; --border: #3a3e48;
+    --fg: #e9eaee; --muted: #9aa1ad; --accent: #4f8cff; --accent2: #3a6fd8;
+    --ok: #3ecf8e; --warn: #f5b942; --err: #ff5c5c; --sel: #2f4a86;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 0 16px calc(24px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: 12px 0 10px; border-bottom: 1px solid var(--border); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1 1 auto; }
+  h1 { font-size: 19px; margin: 0; font-weight: 650; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--err); flex: none; }
+  .muted { color: var(--muted); font-size: 14px; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; margin-top: 14px; }
+  h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em; }
+  button, select, input, textarea { font: inherit; color: var(--fg); }
+  button { background: var(--field); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; min-height: 44px; cursor: pointer; }
+  button.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; font-weight: 600; }
+  button.big { width: 100%; font-size: 17px; min-height: 52px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.link { background: none; border: none; color: var(--accent); padding: 6px 0; min-height: 0; }
+  input[type=text], input[type=password], input[type=number], select, textarea {
+    background: var(--field); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { width: 100%; min-height: 220px; resize: vertical; }
+  label.check { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  #key { width: 100%; font-family: ui-monospace, Consolas, monospace; letter-spacing: .03em; }
+  #pages { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto;
+    border: 1px solid var(--border); border-radius: 10px; }
+  #pages li { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 10px;
+    align-items: baseline; cursor: pointer; }
+  #pages li:last-child { border-bottom: none; }
+  #pages li.sel { background: var(--sel); }
+  #pages li.sent { color: var(--muted); }
+  #pages .n { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  #pages .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  #preview { white-space: pre-wrap; background: var(--field); border-radius: 10px; padding: 12px;
+    margin-top: 10px; display: none; font-size: 15px; }
+  progress { width: 100%; height: 10px; accent-color: var(--accent); }
+  #log { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Consolas, monospace; color: var(--muted);
+    max-height: 200px; overflow: auto; margin: 8px 0 0; }
+  details > summary { cursor: pointer; color: var(--accent); min-height: 32px; }
+  .help li { margin-bottom: 6px; }
+  .toast { color: var(--warn); font-size: 14px; min-height: 20px; margin-top: 6px; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1 class="grow">Mi Band Reader</h1>
+    <select id="lang" aria-label="Language">
+      <option value="ru">RU</option><option value="kk">KK</option><option value="en">EN</option>
+    </select>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <span class="dot" id="dot"></span><span id="status"></span>
+    <span class="muted grow" id="devinfo"></span>
+  </div>
+</header>
+
+<div id="unsupported" class="toast" style="display:none"></div>
+
+<section>
+  <h2 data-t="band"></h2>
+  <div class="row">
+    <button class="primary grow" id="btnConnect" data-t="connect"></button>
+    <button id="btnDisconnect" data-t="disconnect"></button>
+  </div>
+  <button class="link" id="btnShowAll" data-t="showAll"></button>
+  <details id="keyBox">
+    <summary data-t="keyTitle"></summary>
+    <p class="muted" data-t="keyHelp"></p>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="0123456789abcdef0123456789abcdef">
+    <div class="row">
+      <label class="check"><input type="checkbox" id="showKey"><span data-t="show"></span></label>
+      <label class="check"><input type="checkbox" id="rememberKey" checked><span data-t="remember"></span></label>
+    </div>
+    <div class="row"><button id="btnSaveKey" data-t="saveKey"></button><button id="btnForgetKey" data-t="forgetKey"></button></div>
+  </details>
+  <div class="toast" id="toast"></div>
+</section>
+
+<section>
+  <h2 data-t="text"></h2>
+  <div class="row" style="margin-bottom:8px">
+    <button id="btnOpen" data-t="open"></button>
+    <button id="btnPaste" data-t="paste"></button>
+    <button id="btnClear" data-t="clear"></button>
+    <input type="file" id="file" accept=".txt,text/plain" hidden>
+  </div>
+  <textarea id="text" spellcheck="false"></textarea>
+  <div class="row muted" style="margin-top:6px"><span id="count"></span></div>
+  <div class="row" style="margin-top:8px">
+    <label class="muted" for="title" data-t="titleLbl"></label>
+    <input id="title" type="text" class="grow" maxlength="24">
+    <label class="muted" for="pageSize" data-t="size"></label>
+    <input id="pageSize" type="number" min="50" max="500" step="10" value="450" style="width:84px">
+  </div>
+  <label class="check"><input type="checkbox" id="reverse" checked><span data-t="reverse"></span></label>
+</section>
+
+<section>
+  <h2 data-t="pages"></h2>
+  <ul id="pages"></ul>
+  <div id="preview"></div>
+  <div style="margin-top:12px">
+    <button class="primary big" id="btnNext"></button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="grow" id="btnSel" data-t="sendSel"></button>
+    <button id="btnStop" data-t="stop"></button>
+    <button id="btnReset" data-t="reset"></button>
+  </div>
+  <progress id="prog" value="0" max="1" style="margin-top:12px"></progress>
+  <div class="muted" id="progText"></div>
+</section>
+
+<section>
+  <details>
+    <summary data-t="helpTitle"></summary>
+    <ol class="help" id="help"></ol>
+  </details>
+  <details>
+    <summary data-t="logTitle"></summary>
+    <pre id="log"></pre>
+  </details>
+</section>
+
+<script type="module">
+// Mi Band Reader (web) — ядро: разбиение текста, протокол Mi Band 5, Web Bluetooth.
+// Протокол перенесён из mibandreader/protocol.py (проверен на MB5 fw V1.0.2.78):
+//   авторизация AES-128-ECB на 00000009-…, уведомления через chunked 00000020-…
+// Только задокументированные команды (Gadgetbridge, miband5-ble). Никаких команд
+// прошивки, сброса или настроек.
+
+const DEFAULT_PAGE_SIZE = 450;
+const BATCH = 10; // проверено: браслет хранит ровно 10 уведомлений
+
+const len = (s) => [...s].length; // длина в символах (как len() в Python)
+
+function normalize(text) {
+  return text
+    .replace(/\r\n?/g, "\n").replace(/\t/g, " ")
+    .replace(/\u00a0/g, " ").replace(/\u200b/g, "")
+    .replace(/[ \f\v]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Жадно набирает слова в страницу длиной <= limit; слово рвётся, только если длиннее страницы. */
+function splitText(text, limit = DEFAULT_PAGE_SIZE) {
+  if (limit < 20) throw new Error("page size too small");
+  text = normalize(text);
+  if (!text) return [];
+  const pages = [];
+  let current = "";
+  const re = /(\S+)(\s*)/gu;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    let word = m[1];
+    let sep = m[2];
+    while (len(word) > limit) {
+      if (current) { pages.push(current.trimEnd()); current = ""; }
+      const chars = [...word];
+      pages.push(chars.slice(0, limit).join(""));
+      word = chars.slice(limit).join("");
+    }
+    const candidate = current + word;
+    if (len(candidate) <= limit) current = candidate;
+    else { pages.push(current.trimEnd()); current = word; }
+    if (sep) {
+      sep = (sep.match(/\n/g) || []).length >= 2 ? "\n\n" : sep.includes("\n") ? "\n" : " ";
+      if (len(current) + sep.length <= limit) current += sep;
+    }
+  }
+  if (current.trim()) pages.push(current.trimEnd());
+  return pages;
+}
+
+function paginate(text, limit = DEFAULT_PAGE_SIZE) {
+  const parts = splitText(text, limit);
+  return parts.map((t, i) => ({ number: i + 1, total: parts.length, text: t }));
+}
+
+function pageTitle(page, name = "") {
+  return [...`${page.number}/${page.total} ${name}`.trim()].slice(0, 32).join("");
+}
+
+// ---------------------------------------------------------------- протокол
+const enc = new TextEncoder();
+const huami = (s) => `0000${s}-0000-3512-2118-0009af100700`;
+const sig = (s) => `0000${s}-0000-1000-8000-00805f9b34fb`;
+
+const UUID = {
+  svcHuami: sig("fee0"), svcAuth: sig("fee1"), svcDevInfo: sig("180a"),
+  auth: huami("0009"), chunked: huami("0020"), battery: huami("0006"),
+  firmware: sig("2a28"),
+};
+const ICON_CHAT = 13; // HuamiIcon.CHAT_BLUE_13 — показывает заголовок
+// (cryptFlags, authFlags); первым — вариант, сработавший на fw V1.0.2.78
+const AUTH_VARIANTS = [[0x00, 0x00], [0x80, 0x08], [0x00, 0x08]];
+
+function concat(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+/** HuamiSupport.onNotification для MB4/MB5 (extra header из 4 нулей). */
+function buildNotification(title, body, icon = ICON_CHAT, appName = "MiBand Reader") {
+  return concat(
+    Uint8Array.of(0xfa, 0, 0, 0, 0, 0x01, icon & 0xff),
+    enc.encode(title + "\0" + body),
+    enc.encode("\0" + appName + "\0"),
+  );
+}
+
+/** HuamiSupport.writeToChunkedOld: [0x00, flags|type, counter] + данные. */
+function chunkPayload(data, chunkLen, type = 0) {
+  const chunks = [];
+  let remaining = data.length, count = 0;
+  while (remaining > 0) {
+    const n = Math.min(remaining, chunkLen);
+    let flags = 0;
+    if (remaining <= chunkLen) { flags |= 0x80; if (count === 0) flags |= 0x40; }
+    else if (count > 0) flags |= 0x40;
+    const start = count * chunkLen;
+    chunks.push(concat(Uint8Array.of(0x00, flags | type, count & 0xff), data.slice(start, start + n)));
+    remaining -= n; count++;
+  }
+  return chunks;
+}
+
+function parseKey(text) {
+  let s = (text || "").trim();
+  if (s.toLowerCase().startsWith("0x")) s = s.slice(2);
+  s = s.replace(/[\s:\-]/g, "");
+  if (!/^[0-9a-fA-F]{32}$/.test(s)) throw new Error("bad key");
+  return Uint8Array.from(s.match(/../g).map((h) => parseInt(h, 16)));
+}
+
+/** AES-128-ECB одного блока через WebCrypto: CBC с нулевым IV, первый блок шифртекста. */
+async function aesEcbBlock(keyBytes, block, subtle = globalThis.crypto.subtle) {
+  const k = await subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["encrypt"]);
+  const out = new Uint8Array(await subtle.encrypt({ name: "AES-CBC", iv: new Uint8Array(16) }, k, block));
+  return out.slice(0, 16);
+}
+
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- Web Bluetooth
+class MiBand {
+  constructor(log = () => {}) {
+    this.log = log;
+    this.device = null; this.server = null;
+    this.authChar = null; this.chunkChar = null; this.batteryChar = null;
+    this.authenticated = false;
+    this.onDisconnect = null;
+    this._authQueue = []; this._authWaiter = null;
+  }
+
+  static supported() { return !!(globalThis.navigator && navigator.bluetooth); }
+
+  async request(showAll = false) {
+    const optionalServices = [UUID.svcHuami, UUID.svcAuth, UUID.svcDevInfo];
+    const opts = showAll
+      ? { acceptAllDevices: true, optionalServices }
+      : { filters: [{ namePrefix: "Mi Smart Band" }, { namePrefix: "Mi Band" }, { services: [UUID.svcHuami] }],
+          optionalServices };
+    this.device = await navigator.bluetooth.requestDevice(opts);
+    this.device.addEventListener("gattserverdisconnected", () => {
+      this.authenticated = false;
+      this.onDisconnect && this.onDisconnect();
+    });
+    return this.device;
+  }
+
+  get connected() { return !!(this.device && this.device.gatt.connected); }
+
+  async connect() {
+    if (!this.device) throw new Error("no device");
+    let lastErr;
+    for (let i = 0; i < 3; i++) {
+      try { this.server = await this.device.gatt.connect(); break; }
+      catch (e) { lastErr = e; this.log(`connect ${i + 1}: ${e.message}`); await sleep(1500); }
+    }
+    if (!this.server || !this.device.gatt.connected) throw lastErr || new Error("connect failed");
+    const huamiSvc = await this.server.getPrimaryService(UUID.svcHuami);
+    const authSvc = await this.server.getPrimaryService(UUID.svcAuth);
+    this.authChar = await authSvc.getCharacteristic(UUID.auth);
+    this.chunkChar = await huamiSvc.getCharacteristic(UUID.chunked);
+    try { this.batteryChar = await huamiSvc.getCharacteristic(UUID.battery); } catch { this.batteryChar = null; }
+  }
+
+  async disconnect() {
+    if (this.device && this.device.gatt.connected) this.device.gatt.disconnect();
+    this.authenticated = false;
+  }
+
+  async readBattery() {
+    if (!this.batteryChar) return null;
+    try { const v = new Uint8Array((await this.batteryChar.readValue()).buffer); return v[1]; }
+    catch { return null; }
+  }
+
+  async readFirmware() {
+    try {
+      const svc = await this.server.getPrimaryService(UUID.svcDevInfo);
+      const ch = await svc.getCharacteristic(UUID.firmware);
+      return new TextDecoder().decode(await ch.readValue()).replace(/\0/g, "");
+    } catch { return ""; }
+  }
+
+  async _write(ch, data) {
+    if (ch.writeValueWithoutResponse) return ch.writeValueWithoutResponse(data);
+    return ch.writeValue(data);
+  }
+
+  _onAuth = (ev) => {
+    const v = new Uint8Array(ev.target.value.buffer.slice(0));
+    this.log("auth <- " + hex(v.slice(0, 3)));
+    if (this._authWaiter) { const w = this._authWaiter; this._authWaiter = null; w(v); }
+    else this._authQueue.push(v);
+  };
+
+  _nextAuth(timeoutMs) {
+    if (this._authQueue.length) return Promise.resolve(this._authQueue.shift());
+    return new Promise((resolve) => {
+      const t = setTimeout(() => { this._authWaiter = null; resolve(null); }, timeoutMs);
+      this._authWaiter = (v) => { clearTimeout(t); resolve(v); };
+    });
+  }
+
+  /** Возвращает [crypt, flags] сработавшего варианта; бросает Error("WRONG_KEY: …"). */
+  async authenticate(key, first = null) {
+    let variants = AUTH_VARIANTS.slice();
+    if (first) {
+      variants = variants.filter((v) => !(v[0] === first[0] && v[1] === first[1]));
+      variants.unshift(first);
+    }
+    const trace = [];
+    this.authChar.addEventListener("characteristicvaluechanged", this._onAuth);
+    await this.authChar.startNotifications();
+    try {
+      for (const [crypt, flags] of variants) {
+        const tag = `${(0x02 | crypt).toString(16).padStart(2, "0")}/${flags.toString(16).padStart(2, "0")}`;
+        this._authQueue = [];
+        const req = crypt ? Uint8Array.of(crypt | 0x02, flags, 0x02, 0x01, 0x00) : Uint8Array.of(0x02, flags);
+        this.log("auth -> " + hex(req));
+        await this._write(this.authChar, req);
+        let r = await this._nextAuth(8000);
+        if (!r || r.length < 3 || r[0] !== 0x10) { trace.push(`${tag}: no reply`); continue; }
+        if ((r[1] & 0x0f) !== 0x02 || r[2] !== 0x01 || r.length < 19) { trace.push(`${tag}: ${hex(r.slice(0, 3))}`); continue; }
+        const answer = await aesEcbBlock(key, r.slice(3, 19));
+        await this._write(this.authChar, concat(Uint8Array.of(0x03 | crypt, flags), answer));
+        r = await this._nextAuth(8000);
+        if (!r) { trace.push(`${tag}: no reply`); continue; }
+        if (r.length >= 3 && r[0] === 0x10 && (r[1] & 0x0f) === 0x03 && r[2] === 0x01) {
+          this.authenticated = true;
+          this.log(`auth OK (${tag})`);
+          return [crypt, flags];
+        }
+        trace.push(`${tag}: ${hex(r.slice(0, 3))}`);
+        await sleep(500);
+      }
+      throw new Error("WRONG_KEY: " + trace.join("; "));
+    } finally {
+      this.authChar.removeEventListener("characteristicvaluechanged", this._onAuth);
+      try { await this.authChar.stopNotifications(); } catch { /* ignore */ }
+    }
+  }
+
+  /** Отправляет одно уведомление. chunkLen 17 = MTU 23 − 6 (Gadgetbridge MIN_MTU). */
+  async sendNotification(title, body, { chunkLen = 17, gapMs = 15 } = {}) {
+    if (!this.authenticated) throw new Error("not authenticated");
+    const payload = buildNotification(title, body);
+    for (const c of chunkPayload(payload, chunkLen)) {
+      await this._write(this.chunkChar, c);
+      if (gapMs) await sleep(gapMs);
+    }
+    return payload.length;
+  }
+}
+
+// ---- app.js ----
+
+const T = {
+  ru: {
+    band: "Браслет", connect: "Подключить браслет", disconnect: "Отключить",
+    showAll: "Браслета нет в списке? Показать все устройства",
+    keyTitle: "Auth Key (ключ браслета)", show: "Показать", remember: "Запомнить на этом телефоне",
+    keyHelp: "32 символа (цифры и буквы a–f). Вводится один раз. Хранится только в этом браузере.",
+    saveKey: "Сохранить ключ", forgetKey: "Забыть ключ",
+    text: "Текст", open: "Открыть .txt", paste: "Вставить", clear: "Очистить",
+    chars: "Символов: {n} · страниц: {p}", titleLbl: "Заголовок", size: "Размер",
+    reverse: "Стр. 1 сверху списка на браслете",
+    pages: "Страницы", sendNext: "Отправить следующие {n}", sendNextFrom: "Отправить стр. {a}–{b}",
+    allSent: "Все страницы отправлены", sendSel: "Отправить выбранные", stop: "Стоп", reset: "Сначала",
+    helpTitle: "Как пользоваться", logTitle: "Журнал",
+    st_disconnected: "Не подключено", st_connecting: "Подключение…", st_auth: "Авторизация…",
+    st_ready: "Готово к отправке", st_sending: "Отправка…",
+    battery: "батарея {b}%", sent: "Отправлено {i} из {n}", nextFrom: "Следующая: стр. {p}",
+    noKey: "Сначала введите Auth Key (раздел «Auth Key»).", badKey: "Ключ: нужно ровно 32 символа 0–9 и a–f.",
+    keySaved: "Ключ сохранён на этом телефоне.", keyForgotten: "Ключ удалён.",
+    wrongKey: "Браслет не принял ключ. Проверьте, что ключ введён без ошибок.",
+    noBt: "Этот браузер не умеет подключаться к Bluetooth. Откройте страницу в Google Chrome на Android.",
+    cancelled: "Выбор устройства отменён.", disconnectedMsg: "Связь с браслетом потеряна.",
+    many: "Браслет хранит только 10 уведомлений. Отправить {n}? Старые страницы вытеснятся.",
+    noPages: "Нет страниц для отправки.", pasteFail: "Не удалось вставить — нажмите и удерживайте поле текста → «Вставить».",
+    help: [
+      "Закройте Zepp Life: Настройки → Приложения → Zepp Life → «Остановить». Браслет держит только одно подключение.",
+      "Включите Bluetooth (и геолокацию, если Chrome попросит).",
+      "Нажмите «Подключить браслет» и выберите Mi Smart Band 5 в списке.",
+      "Вставьте текст или откройте .txt → «Отправить следующие 10».",
+      "Читайте на браслете в списке уведомлений. Дочитали — снова «Отправить следующие 10».",
+      "Не блокируйте экран телефона, пока идёт отправка.",
+    ],
+  },
+  kk: {
+    band: "Білезік", connect: "Білезікті қосу", disconnect: "Ажырату",
+    showAll: "Білезік тізімде жоқ па? Барлық құрылғыларды көрсету",
+    keyTitle: "Auth Key (білезік кілті)", show: "Көрсету", remember: "Осы телефонда есте сақтау",
+    keyHelp: "32 таңба (сандар және a–f әріптері). Бір рет енгізіледі. Тек осы браузерде сақталады.",
+    saveKey: "Кілтті сақтау", forgetKey: "Кілтті жою",
+    text: "Мәтін", open: ".txt ашу", paste: "Кірістіру", clear: "Тазалау",
+    chars: "Таңбалар: {n} · беттер: {p}", titleLbl: "Тақырып", size: "Өлшем",
+    reverse: "1-бет білезік тізімінің басында",
+    pages: "Беттер", sendNext: "Келесі {n} жіберу", sendNextFrom: "{a}–{b} беттерді жіберу",
+    allSent: "Барлық беттер жіберілді", sendSel: "Таңдалғанды жіберу", stop: "Тоқтату", reset: "Басынан",
+    helpTitle: "Қалай қолдану", logTitle: "Журнал",
+    st_disconnected: "Қосылмаған", st_connecting: "Қосылуда…", st_auth: "Авторизация…",
+    st_ready: "Жіберуге дайын", st_sending: "Жіберілуде…",
+    battery: "батарея {b}%", sent: "Жіберілді {i} / {n}", nextFrom: "Келесі: {p}-бет",
+    noKey: "Алдымен Auth Key енгізіңіз.", badKey: "Кілт: 0–9 және a–f, дәл 32 таңба.",
+    keySaved: "Кілт осы телефонда сақталды.", keyForgotten: "Кілт жойылды.",
+    wrongKey: "Білезік кілтті қабылдамады. Кілттің дұрыс енгізілгенін тексеріңіз.",
+    noBt: "Бұл браузер Bluetooth-қа қосыла алмайды. Беттті Android-тағы Google Chrome-да ашыңыз.",
+    cancelled: "Құрылғы таңдау тоқтатылды.", disconnectedMsg: "Білезікпен байланыс үзілді.",
+    many: "Білезік тек 10 хабарлама сақтайды. {n} жіберу керек пе?",
+    noPages: "Жіберетін бет жоқ.", pasteFail: "Кірістіру мүмкін болмады — мәтін өрісін басып тұрыңыз → «Кірістіру».",
+    help: [
+      "Zepp Life-ты жабыңыз: Баптаулар → Қолданбалар → Zepp Life → «Тоқтату».",
+      "Bluetooth-ты қосыңыз (Chrome сұраса — геолокацияны да).",
+      "«Білезікті қосу» басып, тізімнен Mi Smart Band 5 таңдаңыз.",
+      "Мәтінді кірістіріңіз → «Келесі 10 жіберу».",
+      "Білезіктегі хабарламалар тізімінен оқыңыз. Оқып болған соң — қайтадан «Келесі 10 жіберу».",
+      "Жіберу кезінде телефон экранын бұғаттамаңыз.",
+    ],
+  },
+  en: {
+    band: "Band", connect: "Connect band", disconnect: "Disconnect",
+    showAll: "Band not listed? Show all devices",
+    keyTitle: "Auth Key", show: "Show", remember: "Remember on this phone",
+    keyHelp: "32 characters (digits and a–f). Entered once, stored only in this browser.",
+    saveKey: "Save key", forgetKey: "Forget key",
+    text: "Text", open: "Open .txt", paste: "Paste", clear: "Clear",
+    chars: "Characters: {n} · pages: {p}", titleLbl: "Title", size: "Size",
+    reverse: "Page 1 on top of the band's list",
+    pages: "Pages", sendNext: "Send next {n}", sendNextFrom: "Send pages {a}–{b}",
+    allSent: "All pages sent", sendSel: "Send selected", stop: "Stop", reset: "Restart",
+    helpTitle: "How to use", logTitle: "Log",
+    st_disconnected: "Disconnected", st_connecting: "Connecting…", st_auth: "Authorizing…",
+    st_ready: "Ready to send", st_sending: "Sending…",
+    battery: "battery {b}%", sent: "Sent {i} of {n}", nextFrom: "Next: page {p}",
+    noKey: "Enter the Auth Key first.", badKey: "Key: exactly 32 characters 0–9, a–f.",
+    keySaved: "Key saved on this phone.", keyForgotten: "Key removed.",
+    wrongKey: "The band rejected the key. Check it for typos.",
+    noBt: "This browser can't use Bluetooth. Open the page in Google Chrome on Android.",
+    cancelled: "Device selection cancelled.", disconnectedMsg: "Connection to the band lost.",
+    many: "The band keeps only 10 notifications. Send {n}?",
+    noPages: "No pages to send.", pasteFail: "Paste failed — long-press the text box → Paste.",
+    help: [
+      "Close Zepp Life: Settings → Apps → Zepp Life → Force stop.",
+      "Turn on Bluetooth (and location if Chrome asks).",
+      "Tap “Connect band” and pick Mi Smart Band 5.",
+      "Paste text → “Send next 10”.",
+      "Read on the band's notification list; when done — “Send next 10” again.",
+      "Keep the screen on while sending.",
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- состояние
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("mbr." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("mbr." + k, JSON.stringify(v)); } catch { /* приватный режим */ } },
+  del(k) { try { localStorage.removeItem("mbr." + k); } catch { /* */ } },
+};
+let lang = store.get("lang", (navigator.language || "ru").slice(0, 2));
+if (!T[lang]) lang = "ru";
+const t = (k, vars = {}) => String(T[lang][k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "");
+
+let pages = [];
+let sent = new Set(store.get("sent", []));
+let nextIndex = store.get("next", 0);
+let selected = new Set();
+let status = "disconnected";
+let battery = null, firmware = "";
+let sending = false, cancel = false;
+const band = new MiBand(log);
+band.onDisconnect = () => { setStatus("disconnected"); if (!sending) toast(t("disconnectedMsg"), "warn"); };
+
+function log(msg) {
+  const el = $("log");
+  el.textContent += `${new Date().toLocaleTimeString()} ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+function toast(msg, kind = "warn") {
+  const el = $("toast");
+  el.textContent = msg || "";
+  el.className = "toast " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "");
+}
+
+// ---------------------------------------------------------------- интерфейс
+function applyLang() {
+  document.documentElement.lang = lang;
+  $("lang").value = lang;
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  $("help").innerHTML = "";
+  for (const line of T[lang].help) { const li = document.createElement("li"); li.textContent = line; $("help").append(li); }
+  setStatus(status);
+  render();
+}
+
+function setStatus(s) {
+  status = s;
+  const colors = { disconnected: "var(--err)", connecting: "var(--warn)", auth: "var(--warn)",
+    ready: "var(--ok)", sending: "var(--accent)" };
+  $("dot").style.background = colors[s] || "var(--muted)";
+  $("status").textContent = t("st_" + s);
+  const info = [];
+  if (status !== "disconnected") {
+    if (firmware) info.push(firmware);
+    if (battery != null) info.push(t("battery", { b: battery }));
+  }
+  $("devinfo").textContent = info.join(" · ");
+  updateButtons();
+}
+
+function updateButtons() {
+  const ready = status === "ready" && !sending;
+  $("btnNext").disabled = !ready || nextIndex >= pages.length;
+  $("btnSel").disabled = !ready || selected.size === 0;
+  $("btnStop").disabled = !sending;
+  $("btnConnect").disabled = sending || status === "connecting" || status === "auth";
+  $("btnDisconnect").disabled = status === "disconnected";
+  if (nextIndex >= pages.length && pages.length) $("btnNext").textContent = t("allSent");
+  else if (nextIndex > 0) $("btnNext").textContent = t("sendNextFrom", { a: nextIndex + 1, b: Math.min(nextIndex + BATCH, pages.length) });
+  else $("btnNext").textContent = t("sendNext", { n: BATCH });
+}
+
+function textKey(text, size) { // отпечаток текста: при смене текста прогресс сбрасывается
+  let h = 2166136261;
+  const s = size + "|" + text;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+
+function repaginate() {
+  const text = $("text").value;
+  const size = Math.max(50, Math.min(500, parseInt($("pageSize").value, 10) || DEFAULT_PAGE_SIZE));
+  pages = paginate(text, size);
+  const key = textKey(text, size);
+  if (store.get("textKey", "") !== key) {
+    store.set("textKey", key); sent = new Set(); nextIndex = 0; selected = new Set();
+    store.set("sent", []); store.set("next", 0);
+  }
+  store.set("text", text.length < 400000 ? text : "");
+  store.set("pageSize", size);
+  render();
+}
+
+function render() {
+  $("count").textContent = t("chars", { n: [...$("text").value].length, p: pages.length });
+  const ul = $("pages");
+  ul.innerHTML = "";
+  pages.forEach((p, i) => {
+    const li = document.createElement("li");
+    li.className = (sent.has(p.number) ? "sent " : "") + (selected.has(i) ? "sel" : "");
+    const n = document.createElement("span"); n.className = "n";
+    n.textContent = `${sent.has(p.number) ? "✓ " : ""}${p.number}/${p.total}`;
+    const tx = document.createElement("span"); tx.className = "t"; tx.textContent = p.text.replace(/\n/g, " ");
+    li.append(n, tx);
+    li.onclick = () => { selected.has(i) ? selected.delete(i) : selected.add(i); showPreview(i); render(); };
+    ul.append(li);
+  });
+  $("progText").textContent = pages.length && nextIndex < pages.length ? t("nextFrom", { p: nextIndex + 1 }) : "";
+  updateButtons();
+}
+
+function showPreview(i) {
+  const el = $("preview");
+  const p = pages[i];
+  if (!p) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.textContent = `[${pageTitle(p, $("title").value.trim())}]  (${[...p.text].length})\n\n${p.text}`;
+}
+
+// ---------------------------------------------------------------- ключ
+function currentKey() {
+  const raw = $("key").value.trim() || store.get("key", "");
+  if (!raw) return null;
+  return parseKey(raw);
+}
+
+$("btnSaveKey").onclick = () => {
+  try {
+    const k = parseKey($("key").value);
+    if ($("rememberKey").checked) store.set("key", [...k].map((b) => b.toString(16).padStart(2, "0")).join(""));
+    $("key").value = "";
+    toast(t("keySaved"), "ok");
+    $("keyBox").open = false;
+  } catch { toast(t("badKey"), "err"); }
+};
+$("btnForgetKey").onclick = () => { store.del("key"); store.del("authVariant"); $("key").value = ""; toast(t("keyForgotten"), "ok"); };
+$("showKey").onchange = () => { $("key").type = $("showKey").checked ? "text" : "password"; };
+
+// ---------------------------------------------------------------- BLE
+async function connect(showAll = false) {
+  if (!MiBand.supported()) { toast(t("noBt"), "err"); return; }
+  let key;
+  try { key = currentKey(); } catch { toast(t("badKey"), "err"); $("keyBox").open = true; return; }
+  if (!key) { toast(t("noKey"), "err"); $("keyBox").open = true; return; }
+  toast("");
+  try {
+    if (!band.device || showAll) await band.request(showAll);
+  } catch (e) {
+    toast(e.name === "NotFoundError" ? t("cancelled") : e.message, "warn");
+    return;
+  }
+  try {
+    setStatus("connecting");
+    log(`device: ${band.device.name || "?"}`);
+    await band.connect();
+    firmware = await band.readFirmware();
+    battery = await band.readBattery();
+    setStatus("auth");
+    const v = await band.authenticate(key, store.get("authVariant", null));
+    store.set("authVariant", v);
+    if ($("key").value.trim() && $("rememberKey").checked) $("btnSaveKey").click();
+    setStatus("ready");
+  } catch (e) {
+    log("error: " + e.message);
+    await band.disconnect();
+    setStatus("disconnected");
+    toast(e.message.startsWith("WRONG_KEY") ? t("wrongKey") : e.message, "err");
+  }
+}
+
+async function send(list, advance) {
+  if (!list.length) { toast(t("noPages"), "warn"); return; }
+  if (list.length > BATCH && !confirm(t("many", { n: list.length }))) return;
+  const ordered = list.slice().sort((a, b) => ($("reverse").checked ? b.number - a.number : a.number - b.number));
+  sending = true; cancel = false; setStatus("sending");
+  let wake = null;
+  try { wake = await navigator.wakeLock?.request("screen"); } catch { /* нет поддержки */ }
+  const name = $("title").value.trim();
+  $("prog").max = ordered.length; $("prog").value = 0;
+  try {
+    for (let i = 0; i < ordered.length; i++) {
+      if (cancel) { log("stopped"); break; }
+      const p = ordered[i];
+      const bytes = await band.sendNotification(pageTitle(p, name), p.text);
+      sent.add(p.number); store.set("sent", [...sent]);
+      log(`page ${p.number}/${p.total}: ${[...p.text].length} chars, ${bytes} bytes`);
+      $("prog").value = i + 1;
+      $("progText").textContent = t("sent", { i: i + 1, n: ordered.length });
+      render();
+      if (i + 1 < ordered.length) await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (advance && !cancel) {
+      nextIndex = Math.max(nextIndex, ...list.map((p) => p.number));
+      store.set("next", nextIndex);
+    }
+  } catch (e) {
+    log("send error: " + e.message);
+    toast(e.message, "err");
+  } finally {
+    try { await wake?.release(); } catch { /* */ }
+    sending = false;
+    setStatus(band.connected && band.authenticated ? "ready" : "disconnected");
+    render();
+  }
+}
+
+// ---------------------------------------------------------------- события
+$("btnConnect").onclick = () => connect(false);
+$("btnShowAll").onclick = () => connect(true);
+$("btnDisconnect").onclick = async () => { await band.disconnect(); setStatus("disconnected"); };
+$("btnNext").onclick = () => send(pages.slice(nextIndex, nextIndex + BATCH), true);
+$("btnSel").onclick = () => send([...selected].sort((a, b) => a - b).map((i) => pages[i]), false);
+$("btnStop").onclick = () => { cancel = true; };
+$("btnReset").onclick = () => { nextIndex = 0; sent = new Set(); store.set("next", 0); store.set("sent", []); render(); };
+$("lang").onchange = () => { lang = $("lang").value; store.set("lang", lang); applyLang(); };
+
+let timer = null;
+$("text").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(repaginate, 300); });
+$("pageSize").addEventListener("change", repaginate);
+$("title").addEventListener("input", () => store.set("title", $("title").value));
+$("reverse").addEventListener("change", () => store.set("reverse", $("reverse").checked));
+$("btnClear").onclick = () => { $("text").value = ""; repaginate(); };
+$("btnPaste").onclick = async () => {
+  try { $("text").value = await navigator.clipboard.readText(); repaginate(); }
+  catch { toast(t("pasteFail"), "warn"); }
+};
+$("btnOpen").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  const buf = new Uint8Array(await f.arrayBuffer());
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { text = new TextDecoder("windows-1251").decode(buf); }
+  $("text").value = text.replace(/^﻿/, "");
+  if (!$("title").value) { $("title").value = f.name.replace(/\.[^.]+$/, "").slice(0, 20); store.set("title", $("title").value); }
+  $("file").value = "";
+  repaginate();
+};
+
+// ---------------------------------------------------------------- старт
+$("text").value = store.get("text", "");
+$("title").value = store.get("title", "");
+$("pageSize").value = store.get("pageSize", DEFAULT_PAGE_SIZE);
+$("reverse").checked = store.get("reverse", true);
+if (!store.get("key", "")) $("keyBox").open = true;
+if (!MiBand.supported()) { $("unsupported").style.display = "block"; $("unsupported").textContent = T[lang].noBt; }
+{
+  const text = $("text").value;
+  const size = parseInt($("pageSize").value, 10) || DEFAULT_PAGE_SIZE;
+  pages = paginate(text, size);
+  if (store.get("textKey", "") !== textKey(text, size)) { nextIndex = 0; sent = new Set(); }
+}
+applyLang();
+
+</script>
+</body>
+</html>
